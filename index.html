@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="입사일과 근무 형태를 넣으면 연차가 언제 며칠 생기고 언제까지 쓰는지, 근거 조문과 함께 보여 주는 근로자용 계산기. 입력값은 브라우저 밖으로 나가지 않습니다.">
+<title>내 연차 계산기</title>
+<style>
+:root{
+  --bg:#f5f2eb; --card:#fff; --ink:#1b2533; --muted:#5d6878; --line:#e2dccf; --soft:#f8f6f1;
+  --accent:#1f4f9e; --accent-soft:#e8eefa; --next:#c4621d; --next-soft:#fdf0e5;
+  --ok:#2d6f4b; --ok-soft:#e7f3ec; --warn-bg:#fff6df; --warn-line:#e6b94a; --bad:#a8261c; --bad-soft:#fdecea;
+  --radius:14px;
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--accent)}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 14px 40px}
+header.top{padding:10px 2px 14px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:40px;height:40px;border-radius:11px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;letter-spacing:-.5px;flex:none}
+h1{font-size:24px;margin:0;letter-spacing:-.6px}
+.lead{margin:8px 0 0;color:var(--muted);font-size:15px}
+.privacy{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 10px;border-radius:999px;background:var(--ok-soft);color:var(--ok);font-size:13px;font-weight:600}
+.privacy::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.grid{display:grid;gap:16px}
+@media (min-width:920px){.grid{grid-template-columns:380px 1fr;align-items:start}.inputs{position:sticky;top:12px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h2{font-size:17px;margin:0 0 12px;letter-spacing:-.3px}
+.field{margin:0 0 14px}
+.field>label,.legend{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+.req{color:var(--bad);font-weight:700;margin-left:2px}
+.hint{display:block;color:var(--muted);font-size:13px;margin-top:5px}
+input[type=date],input[type=number],select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #cfc7b8;border-radius:10px;background:#fff;color:var(--ink);min-height:46px}
+input:focus,select:focus,button:focus-visible,summary:focus-visible,.seg label:focus-within{outline:3px solid #9db8ea;outline-offset:1px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.seg label{display:flex;align-items:center;justify-content:center;text-align:center;gap:6px;min-height:46px;padding:8px 6px;border:1px solid #cfc7b8;border-radius:10px;font-size:14.5px;font-weight:600;cursor:pointer;background:#fff;line-height:1.3}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked),.seg label.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.inline{display:flex;gap:8px;align-items:center}
+.inline input{flex:1;min-width:0}
+.btn{font:inherit;font-size:14.5px;font-weight:700;border-radius:10px;border:1px solid #cfc7b8;background:#fff;color:var(--ink);padding:10px 12px;min-height:46px;cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+details.more{border-top:1px dashed var(--line);margin-top:4px;padding-top:10px}
+details.more>summary{cursor:pointer;font-weight:700;font-size:14.5px;color:var(--accent);list-style:none;padding:4px 0}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:"+ "}
+details.more[open]>summary::before{content:"− "}
+.sub{margin-top:10px}
+.hidden{display:none!important}
+/* 결과 */
+.empty{color:var(--muted);text-align:center;padding:34px 10px}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.hero{background:linear-gradient(160deg,#fff 0%,#fff 55%,var(--accent-soft) 100%)}
+.hero .label{font-size:15px;color:var(--muted);font-weight:600}
+.big{font-size:56px;font-weight:800;letter-spacing:-2px;line-height:1.05;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.big small{font-size:22px;letter-spacing:0;margin-left:3px;font-weight:700}
+.big .hrs{display:inline-block;font-size:18px;font-weight:700;color:var(--muted);letter-spacing:0;margin-left:10px}
+.period{font-size:15px;margin:6px 0 0}
+.basis{margin:6px 0 0;font-size:13.5px;color:var(--muted)}
+.need{font-size:22px;font-weight:800;line-height:1.3;margin:6px 0 2px;color:var(--next)}
+.u5head{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:var(--bad-soft);border:1px solid #e7a39d;font-size:14.5px}
+.u5head b{display:block;color:var(--bad);font-size:20px;line-height:1.35;margin-bottom:4px;letter-spacing:-.3px}
+.ref{margin-top:12px;padding:12px 14px;border:1px dashed #b9b2a3;border-radius:12px;background:var(--soft)}
+.ref-t{font-weight:700;font-size:14px;margin-bottom:4px}
+.ref .big{font-size:34px;letter-spacing:-1px}
+.ref .big small{font-size:16px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.print-only{display:none}
+.tenure{color:var(--muted);font-size:14px;margin-top:4px}
+.next{margin-top:14px;padding:11px 13px;border-radius:12px;background:var(--next-soft);border:1px solid #f1cfb2;font-size:15px}
+.next b{color:var(--next)}
+.split{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.split li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--soft);border-radius:10px;font-size:14.5px}
+.split li span:last-child{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{border-radius:12px;padding:12px 14px;font-size:14.5px;border:1px solid var(--warn-line);background:var(--warn-bg)}
+.note.bad{border-color:#e7a39d;background:var(--bad-soft)}
+.note.info{border-color:#b9cbef;background:var(--accent-soft)}
+.note b{display:block;margin-bottom:2px}
+.stack{display:grid;gap:10px}
+.tl{list-style:none;margin:0;padding:0}
+.tl>li{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.tl>li:first-child{border-top:0}
+.tl .when{font-weight:700;font-variant-numeric:tabular-nums;font-size:14.5px;min-width:118px}
+.tl .what{font-weight:700}
+.tl .days{float:right;font-weight:800;font-variant-numeric:tabular-nums;margin-left:8px}
+.tl .use{grid-column:2;color:var(--muted);font-size:13.5px}
+.tl .why{grid-column:2;color:var(--muted);font-size:13px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;margin-top:4px;background:#eee;color:#555}
+.badge.now{background:var(--ok-soft);color:var(--ok)}
+.badge.soon{background:var(--next-soft);color:var(--next)}
+.badge.past{background:#efede8;color:#7a7f87}
+.tl li.past .what,.tl li.past .days{color:#6f7680}
+details.fold{margin-top:4px}
+details.fold>summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:14.5px;padding:8px 0}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.cmp div{background:var(--soft);border-radius:10px;padding:10px 12px}
+.cmp .k{font-size:13px;color:var(--muted)}
+.cmp .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+table.rows{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+table.rows th,table.rows td{text-align:left;padding:6px 6px;border-top:1px solid var(--line)}
+table.rows td.n{text-align:right}
+.law{margin:0;padding-left:18px}
+.law li{margin:6px 0;font-size:14.5px}
+.law .src{color:var(--muted);font-size:13px}
+footer{margin-top:22px;color:var(--muted);font-size:13px}
+footer p{margin:6px 0}
+@media (max-width:420px){.big{font-size:48px}.tl .when{min-width:0}.tl>li{grid-template-columns:1fr}.tl .use,.tl .why{grid-column:1}}
+@media print{
+  body{background:#fff}.inputs,.btns,.privacy,footer .about{display:none!important}
+  .grid{display:block}.card{break-inside:avoid;border-color:#bbb;margin-bottom:10px}
+  details.fold{display:block}details.fold>summary{display:none}
+  .print-only{display:block;margin-bottom:10px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="logo" aria-hidden="true">연차</div><h1>내 연차 계산기</h1></div>
+    <p class="lead">입사일과 근무 형태만 넣으면 연차가 <b>언제 며칠</b> 생기고 <b>언제까지</b> 쓸 수 있는지, 근거 조문과 함께 보여 드립니다.</p>
+    <span class="privacy">입력값은 이 기기 밖으로 나가지 않아요(서버 없음)</span>
+  </header>
+  <div id="print-sum" class="card print-only"></div>
+
+  <main class="grid">
+    <section class="card inputs" aria-labelledby="in-title">
+      <h2 id="in-title">내 정보 넣기</h2>
+      <div class="field">
+        <label for="hire">입사일<span class="req" aria-hidden="true">*</span></label>
+        <input type="date" id="hire" required>
+        <span class="hint">처음 일을 시작한 날. 수습·계약직 기간도 이어서 일했다면 그 첫날입니다.</span>
+      </div>
+      <div class="field">
+        <label for="base">기준일</label>
+        <div class="inline"><input type="date" id="base"><button type="button" class="btn" id="btn-today">오늘</button></div>
+        <span class="hint">이 날짜 기준으로 계산합니다. 처음에는 오늘로 맞춰져 있습니다.</span>
+      </div>
+      <div class="field">
+        <label for="last">퇴사일 <span class="hint" style="display:inline">(선택)</span></label>
+        <input type="date" id="last">
+        <span class="hint">근로관계가 끝나는 마지막 날(계약 마지막 날). 남은 연차를 쓰고 나간다면 마지막 연차일. 4대보험 상실일(그다음 날)이 아닙니다.</span>
+      </div>
+      <div class="field">
+        <span class="legend" id="size-l">회사 상시 근로자 수</span>
+        <div class="seg" role="radiogroup" aria-labelledby="size-l">
+          <label><input type="radio" name="size" id="size-5" value="5" checked>5명 이상</label>
+          <label><input type="radio" name="size" id="size-under5" value="u5">5명 미만</label>
+        </div>
+      </div>
+      <div class="field">
+        <span class="legend" id="type-l">근무 형태</span>
+        <div class="seg" role="radiogroup" aria-labelledby="type-l">
+          <label><input type="radio" name="type" id="type-full" value="full" checked>통상 근무<br>(주 40시간 등)</label>
+          <label><input type="radio" name="type" id="type-part" value="part">단시간 근무</label>
+        </div>
+        <div id="part-box" class="sub hidden">
+          <div class="row2">
+            <div><label for="wk" class="hint" style="margin:0 0 4px;font-weight:700;color:var(--ink)">주 소정근로시간</label><input type="number" id="wk" inputmode="decimal" min="0" max="80" step="0.5" placeholder="예: 24"></div>
+            <div><label for="daily" class="hint" style="margin:0 0 4px;font-weight:700;color:var(--ink)">하루 소정근로시간</label><input type="number" id="daily" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예: 8"></div>
+          </div>
+          <span class="hint">계약서의 시간. 주 15시간 미만이면 연차 규정이 적용되지 않습니다.</span>
+          <details class="more"><summary>같은 일을 하는 통상 근로자의 주 소정근로시간</summary>
+            <div class="sub"><input type="number" id="std" inputmode="decimal" min="1" max="80" step="0.5" value="40" aria-label="통상 근로자 주 소정근로시간"><span class="hint">모르면 40 그대로 둡니다.</span></div>
+          </details>
+        </div>
+      </div>
+      <div class="field">
+        <span class="legend" id="method-l">회사의 연차 계산 방식</span>
+        <div class="seg" role="radiogroup" aria-labelledby="method-l">
+          <label><input type="radio" name="method" id="m-entry" value="entry" checked>입사일 기준</label>
+          <label><input type="radio" name="method" id="m-fy" value="fy">회계연도 기준<br>(모두 같은 날)</label>
+        </div>
+        <span class="hint">모르면 입사일 기준(법의 원칙)으로 보세요. 회사가 해마다 같은 날(예: 1월 1일) 모두에게 주면 회계연도 기준입니다.</span>
+        <div id="fy-box" class="sub hidden">
+          <div class="row2">
+            <div><label for="fym" class="hint" style="margin:0 0 4px;font-weight:700;color:var(--ink)">회계연도 시작 월</label>
+              <select id="fym"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select></div>
+            <div><label for="rnd" class="hint" style="margin:0 0 4px;font-weight:700;color:var(--ink)">첫해 비례 소수 처리</label>
+              <select id="rnd"><option value="ceil2">둘째 자리 올림</option><option value="half">0.5일 단위 올림</option><option value="day">1일 단위 올림</option></select></div>
+          </div>
+          <span class="hint">비례 계산식·소수 처리는 법에 정해져 있지 않아 회사 규정을 따릅니다. 셋 다 정확한 값보다 적어지지 않는 쪽입니다.</span>
+        </div>
+      </div>
+      <details class="more" id="low-box"><summary>출근율이 80% 미만이었던 1년이 있나요? (선택)</summary>
+        <div class="sub">
+          <div class="field" style="margin-bottom:10px"><label for="lowYear" class="hint" style="margin:0 0 4px;font-weight:700;color:var(--ink)">출근율이 80% 미만이었던 1년 → 그다음 생기는 연차</label>
+            <select id="lowYear"><option value="">입사일을 넣으면 고를 수 있어요</option></select></div>
+          <div><label for="lowMonths" class="hint" style="margin:0 0 4px;font-weight:700;color:var(--ink)">그 1년 중 개근한 달 수</label><input type="number" id="lowMonths" inputmode="numeric" min="0" max="12" step="1" placeholder="0~12"></div>
+          <span class="hint">그 1년의 출근율이 80% 미만이면, 1년이 끝난 다음 날 생기는 연차가 15일(+가산) 대신 개근한 달마다 1일이 됩니다(제60조②). 출근한 것으로 보는 기간: 업무상 부상·질병 휴업, 출산전후휴가 등 임신·출산 휴가, 육아휴직, 육아기·임신기 근로시간 단축으로 줄어든 시간(제60조⑥).</span>
+        </div>
+      </details>
+      <div class="btns">
+        <button type="button" class="btn" id="btn-example">예시로 채우기</button>
+        <button type="button" class="btn" id="btn-reset">지우기</button>
+        <button type="button" class="btn primary" id="btn-print">결과 인쇄·PDF</button>
+      </div>
+    </section>
+
+    <section id="result" class="stack" aria-label="계산 결과"></section>
+  </main>
+  <div id="live" class="sr-only" aria-live="polite"></div>
+
+  <footer>
+    <p><b>참고용 계산입니다. 법률 자문이 아닙니다.</b> 회사 취업규칙·단체협약이 법보다 유리하면 그것을 따릅니다. 개별 사정(휴직·결근·근로시간 변경 등)은 고용노동부 고객상담센터(국번 없이 1350)나 공인노무사에게 확인하세요.</p>
+    <p>법 기준: 근로기준법·같은 법 시행령, 대법원 판례, 고용노동부 해석(2026년 12월에 확인, 해석 일부는 원문 화면을 못 찾아 전재본으로 확인). 공휴일과는 상관없이 날짜만으로 계산합니다. 해석이 갈리는 곳은 적은 쪽을 보여 주고 다른 해석의 값을 함께 적습니다.</p>
+    <details class="fold about"><summary>이 계산기를 만든 방법</summary>
+      <p>생성형 AI(Claude)로 법 조문·판례·고용노동부 해석을 찾아 규칙으로 정리하고(일부 해석은 전재본), 먼저 만든 파이썬 규칙을 이 페이지의 계산 코드로 옮겼습니다. 옮긴 코드가 같은 답을 내는지 시험 사례 99개(조문을 보고 사례마다 따로 적은 기대값 417개 포함)와 무작위 입력 3,000개로 맞춰 보았고 불일치는 0건입니다. 이 비교는 옮김이 정확한지를 보여 줍니다. 법 원문과 맞는지는 다른 AI 세션이 조문·판례를 다시 읽고 손으로 계산한 사례로 따로 검증했습니다(그때 찾은 틀린 계산 1건은 고침). 화면은 서버 없이 이 파일 하나로 돌고, 입력값을 저장하거나 보내지 않습니다.</p>
+    </details>
+  </footer>
+</div>
+
+<script>
+/* === LEAVE CORE START === */
+/* 내 연차 계산기 — 계산 모듈 (CORE)
+ *
+ * 순수 함수만 둔다. 화면(DOM)·저장·네트워크를 쓰지 않는다.
+ * 규칙은 연차관리 시트 검산용 파이썬 규칙(verify_leave.py의 model_emp·model_settle)을 같은 순서의 연산으로 옮겼다.
+ * 그래서 소수 결과도 파이썬과 같은 부동소수 값이 나온다(test/test.mjs가 확인).
+ * 시트와 다르게 둔 곳(독립 검증 1차, 2026-12-04):
+ *  - 근속 30년이 넘어도 끝 날짜까지 모든 해를 더한다(시트의 [퇴사정산] 표는 0~30회차 31줄에서 끝난다).
+ *  - 입사 첫 1년(입사일 기준 근속 1년 연차, 회계연도 기준 첫해 비례 연차)을 '출근율 80% 미만인 해'로 고르면
+ *    그 연차를 0일로 본다. 그 1년의 개근 달은 이미 월차(제60조②)로 받았기 때문이다(공식 해석 없음, 적은 쪽).
+ *    시트처럼 개근 월수만큼 주는 계산은 입력 firstLowRule: 'sheet'로 낸다(시험이 시트 규칙과 맞출 때 씀).
+ *
+ * 날짜는 '1970-01-01부터 센 날 수'(정수)로 계산하고, 밖으로는 'YYYY-MM-DD' 글자로 낸다(시간대 영향 없음).
+ * 연도·공휴일을 박아 두지 않는다. 박아 둔 날짜는 법 개정에서 나온 OLD_LAW_LAST_HIRE 하나뿐이다.
+ */
+const LeaveCore = (function () {
+  'use strict';
+
+  const MS_PER_DAY = 86400000;
+  // 2018-05-29 시행 개정법은 2017-05-30 입사자부터 적용. 이 날까지 입사했으면 옛 제60조③(첫해 월차를 2년차 15일에서 뺌) 확인 안내.
+  const OLD_LAW_LAST_HIRE = '2017-05-29';
+  // 2020-03-31 시행 개정 제60조⑦: 1년 미만 월차는 '최초 1년의 근로가 끝날 때까지' 사용. 이 날 전에 생긴 월차는 기한이 달랐을 수 있다(화면 안내용).
+  const MONTHLY_RULE_FROM = '2020-03-31';
+  const OVER_YEARS = 30; // 이 근속 연수부터 '근속 30년 넘음' 안내(시트와 같음). 계산은 끝 날짜까지 모든 해를 더한다
+  const MIN_YEAR = 1900, MAX_YEAR = 2200; // 받는 날짜의 범위(잘못 친 연도를 막는 용도)
+
+  // ---------- 날짜 ----------
+  function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
+  function leap(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+  function dim(y, m) { return m === 2 ? (leap(y) ? 29 : 28) : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]; }
+  function mk(y, m, d) { const t = new Date(0); t.setUTCFullYear(y, m - 1, d); return Math.round(t.getTime() / MS_PER_DAY); }
+  function ymd(n) { const t = new Date(n * MS_PER_DAY); return [t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()]; }
+  function year(n) { return ymd(n)[0]; }
+  function pad(v, w) { return String(v).padStart(w, '0'); }
+  function iso(n) { if (n === null || n === undefined) return null; const [y, m, d] = ymd(n); return pad(y, 4) + '-' + pad(m, 2) + '-' + pad(d, 2); }
+  function parse(s) {
+    if (typeof s !== 'string') return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.trim());
+    if (!m) return null;
+    const y = +m[1], mo = +m[2], d = +m[3];
+    if (y < MIN_YEAR || y > MAX_YEAR || mo < 1 || mo > 12 || d < 1 || d > dim(y, mo)) return null;
+    return mk(y, mo, d);
+  }
+  function weekday(n) { return '일월화수목금토'[new Date(n * MS_PER_DAY).getUTCDay()]; }
+
+  function addMonths(n, k) {
+    const [y, m, d] = ymd(n);
+    const t = m - 1 + k;
+    const yy = y + Math.floor(t / 12);
+    const mm = ((t % 12) + 12) % 12 + 1;
+    return mk(yy, mm, Math.min(d, dim(yy, mm)));
+  }
+  /** 입사일 d에서 months개월이 차서 휴가가 생기는 날(민법 제160조: 그 달에 같은 날이 없으면 말일 만료 → 다음 날). */
+  function due(d, months) {
+    const x = addMonths(d, months);
+    return ymd(x)[2] < ymd(d)[2] ? x + 1 : x;
+  }
+  function monthsDone(d, x) {
+    if (x < d) return 0;
+    let k = 0;
+    while (due(d, k + 1) <= x) k++;
+    return k;
+  }
+  function yearsDone(d, x) {
+    let k = 0;
+    while (due(d, 12 * (k + 1)) <= x) k++;
+    return k;
+  }
+  /** 근속 n년(n≥1): 15일 + 최초 1년을 넘는 2년마다 1일, 25일 한도(제60조①④). */
+  function legalDays(n) { return Math.min(25, 15 + Math.floor((n - 1) / 2)); }
+  function fyStart(x, s) { const [y, m] = ymd(x); return mk(m >= s ? y : y - 1, s, 1); }
+
+  // ---------- 소수 (파이썬 round·Decimal과 같은 결과) ----------
+  /** 파이썬 round(x, 6)의 값을 '백만분의 1' 정수로(정확한 십진 값 기준, 반은 짝수 쪽). */
+  function micro(x) {
+    const neg = x < 0;
+    const s = Math.abs(x).toFixed(100);
+    const dot = s.indexOf('.');
+    const ip = s.slice(0, dot), fp = s.slice(dot + 1);
+    let n = Number(ip) * 1e6 + Number(fp.slice(0, 6));
+    const rest = fp.slice(6);
+    const first = rest.charCodeAt(0) - 48;
+    const tailNonZero = /[1-9]/.test(rest.slice(1));
+    if (first > 5 || (first === 5 && tailNonZero) || (first === 5 && !tailNonZero && n % 2 === 1)) n += 1;
+    return neg ? -n : n;
+  }
+  /** 1시간 미만은 1시간(ROUNDUP(ROUND(x,6),0)). */
+  function roundup0(x) { return Math.ceil(micro(x) / 1e6); }
+  /** 회계연도 첫해 비례의 소수 처리(R9). 셋 다 정확한 값보다 작아지지 않는다. */
+  function roundMode(x, mode) {
+    if (mode === 'day') return Math.ceil(micro(x) / 1e6);
+    if (mode === 'half') return Math.ceil(micro(x * 2) / 1e6) / 2;
+    return Math.ceil(micro(x) / 1e4) / 100; // 소수 둘째 자리 올림(기본)
+  }
+  /** 가장 짧은 십진 표기 기준 반올림(0.5는 0에서 먼 쪽) = 파이썬 Decimal(repr(x)).quantize(…, ROUND_HALF_UP). */
+  function roundHalfUp(x, nd) {
+    let s = String(Math.abs(x)), e = 0;
+    const ei = s.indexOf('e');
+    if (ei >= 0) { e = parseInt(s.slice(ei + 1), 10); s = s.slice(0, ei); }
+    const di = s.indexOf('.');
+    if (di >= 0) { e -= s.length - di - 1; s = s.replace('.', ''); }
+    const shift = e + nd;
+    let q;
+    if (shift >= 0) {
+      q = Number(s + '0'.repeat(shift));
+    } else {
+      const cut = s.length + shift;
+      const keep = cut > 0 ? s.slice(0, cut) : '0';
+      const dropped = cut >= 0 ? (s[cut] || '0') : '0';
+      q = Number(keep) + (dropped >= '5' ? 1 : 0);
+    }
+    const r = q / Math.pow(10, nd);
+    return x < 0 ? -r : r;
+  }
+
+  // ---------- 입력 정리 ----------
+  function num(v) {
+    if (isNum(v)) return v;
+    if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
+    return null;
+  }
+  function norm(inp) {
+    const fm = num(inp.fyMonth);
+    return {
+      hire: parse(inp.hire),
+      last: parse(inp.last),
+      base: parse(inp.base),
+      method: inp.method === 'fy' ? 'fy' : 'entry',
+      fyMonth: fm !== null && fm >= 1 && fm <= 12 ? Math.floor(fm) : 1,
+      rounding: inp.rounding === 'half' || inp.rounding === 'day' ? inp.rounding : 'ceil2',
+      std: inp.stdHours === undefined ? 40 : num(inp.stdHours),
+      ctype: inp.ctype === 'part' || inp.ctype === 'ultra' ? inp.ctype : 'regular',
+      wk: num(inp.weeklyHours),
+      daily: num(inp.dailyHours),
+      lowYear: num(inp.lowYear),
+      lowMonths: num(inp.lowMonths),
+      under5: !!inp.under5,
+      // 입사 첫 1년을 80% 미만인 해로 고르면 그 연차 0일(기본). 'sheet'면 시트처럼 개근 월수만큼.
+      lowFirstZero: inp.firstLowRule !== 'sheet',
+    };
+  }
+
+  /** R15 단시간: { cho: 초단시간(주 15시간 미만) 여부, r8: 통상 근로자 1일 = 이 사람의 몇 시간(단시간이 아니면 null) }. */
+  function partTime(p) {
+    const cho = p.ctype === 'ultra' || (isNum(p.wk) && p.wk < 15);
+    if (!cho && isNum(p.wk) && isNum(p.std) && p.wk < p.std && isNum(p.daily) && p.daily > 0) {
+      return { cho, r8: p.wk / p.std * 8 };
+    }
+    return { cho, r8: null };
+  }
+  /** mu: 1개월분 월차 = 이 사람의 며칠, conv: 통상 x일 → 이 사람의 며칠(시간 비례, 1시간 미만 올림). */
+  function units(r8, daily) {
+    if (r8 === null) return { mu: 1, conv: (x) => x };
+    return { mu: roundup0(r8) / daily, conv: (x) => roundup0(x * r8) / daily };
+  }
+
+  /** 해석이 갈리는 곳: 입사한 회계연도가 366일(윤년)일 때 '÷365'로 계산한 첫해 비례(이 사람의 일수). 366일이 아니거나 같은 값이면 null.
+   *  계산기는 시트처럼 그 회계연도의 날 수로 나눈 값(적은 쪽)을 쓰고, 이 값은 화면 안내에만 쓴다. 15일을 넘지 않게 자른다. */
+  function alt365(hire, hfy, nxt, rounding, conv) {
+    if (nxt - hfy !== 366) return null;
+    const a = conv(roundMode(Math.min(15, 15 * (nxt - hire) / 365), rounding));
+    const b = conv(roundMode(15 * (nxt - hire) / (nxt - hfy), rounding));
+    return a !== b ? a : null;
+  }
+
+  // ---------- 지금 기준일의 계산 (시트의 [연차발생]·[잔여현황] 한 줄, 사용 기록 없음) ----------
+  function calcEmployee(inp) {
+    const p = norm(inp);
+    const { hire, last, base } = p;
+    const out = { input: p, valid: false, flags: [] };
+    if (hire === null) { out.flags.push('needHire'); return out; }
+    if (base === null) { out.flags.push('needBase'); return out; }
+    const pt = partTime(p);
+    const cho = pt.cho;
+    let r8 = pt.r8;
+    const K = last !== null ? Math.min(base, last) : base;
+    out.calcDate = iso(K);
+    const valid = K >= hire;
+    if (!valid) r8 = null;
+    const { mu, conv } = units(r8, p.daily);
+    const monN = p.lowMonths || 0;
+    const flags = out.flags;
+    if (last !== null && last < hire) flags.push('lastBeforeHire');
+    if (last === null && K < hire) flags.push('beforeHire');
+    if (isNum(p.lowYear) && p.lowMonths === null) flags.push('lowMonthsMissing');
+    if (p.ctype === 'part' && !isNum(p.wk)) flags.push('ptHoursMissing');
+    if (!cho && isNum(p.wk) && isNum(p.std) && p.wk < p.std && !(isNum(p.daily) && p.daily > 0)) flags.push('ptDailyMissing');
+    if (p.ctype === 'ultra' && isNum(p.wk) && p.wk >= 15) flags.push('ultraContradiction');
+    if (hire <= parse(OLD_LAW_LAST_HIRE)) flags.push('oldLaw');
+    if (p.under5) flags.push('under5');
+    out.cho = cho;
+    out.hoursPerNormalDay = r8; // 통상 근로자 1일 = 이 사람의 몇 시간(단시간)
+    if (!valid) return out;
+
+    const F = yearsDone(hire, K);
+    if (F >= OVER_YEARS) flags.push('over30');
+    const A1 = due(hire, 12);
+    const G = monthsDone(hire, K);
+    const I = cho ? 0 : Math.min(11, G) * mu;
+    const J = due(hire, 12 * F);
+    const Kend = due(hire, 12 * (F + 1)) - 1;
+    const lowE = isNum(p.lowYear) && p.lowYear === year(J);
+    const L = cho ? 0 : (F === 0 ? I : (lowE ? (F === 1 && p.lowFirstZero ? 0 : monN * mu) : conv(legalDays(F))));
+
+    const s = p.fyMonth;
+    const N = fyStart(K, s);
+    const O = mk(year(N) + 1, s, 1) - 1;
+    const P = fyStart(hire, s);
+    const Q = year(N) - year(P);
+    const hfyEnd1 = mk(year(P) + 1, s, 1);
+    const R = 15 * (hfyEnd1 - hire) / (hfyEnd1 - P);
+    const lowF = isNum(p.lowYear) && p.lowYear === year(N);
+    let S;
+    if (cho || Q === 0) S = 0;
+    else if (lowF) S = Q === 1 && p.lowFirstZero ? 0 : monN * mu;
+    else if (Q === 1) S = conv(roundMode(R, p.rounding));
+    else S = conv(legalDays(Q));
+    let U = 0, T = 0;
+    if (!cho) {
+      let u = 0, t = 0;
+      for (let k = 1; k <= 11; k++) {
+        const d = due(hire, k);
+        if (d < N) u++;
+        if (N <= d && d <= K) t++;
+      }
+      U = u * mu; T = t * mu;
+    }
+    // 넘어온 월차: 입사한 다음 회계연도이고 1주년 전이면 그 전에 생긴 월차(사용 기록이 없으니 전부)
+    const V = (Q === 1 && N < A1) ? Math.max(0, U - 0) : 0;
+    // 1주년이 지나면 1년 미만 월차는 쓸 권리가 끝났다(1주년 전에 쓴 만큼만 인정, 사용 기록 없음 → 0)
+    const Y = K < A1 ? T + V : 0;
+    const Z = S + Y;
+
+    Object.assign(out, {
+      valid: true,
+      yearsDone: F, monthsDone: G, firstAnniversary: iso(A1), monthlySoFar: I,
+      periodStart: iso(J), periodEnd: iso(Kend), entryDays: L,
+      fyStart: iso(N), fyEnd: iso(O), hireFyStart: iso(P), fyIndex: Q, prorataRaw: R,
+      fyGrant: S, fyGrantAlt365: (!cho && Q === 1 && !lowF) ? alt365(hire, P, hfyEnd1, p.rounding, conv) : null,
+      fyMonthlyIn: T, fyMonthlyBefore: U, fyCarried: V, fyMonthlyCounted: Y, fyTotal: Z,
+    });
+
+    // 지금 기간(회사 방식), 월차 사용 기한, 사용 촉진 날짜(제61조)
+    const fy = p.method === 'fy';
+    const c0 = fy ? N : J, d0 = fy ? O : Kend;
+    const hasAnnual = fy ? Q >= 1 : F >= 1;
+    const first = K < A1;
+    const cutM = first && last !== null && last < A1 - 1; // 월차 사용 기한(1주년 전날) 전에 퇴직
+    const cutA = last !== null && last < d0;               // 연차 기간 끝 전에 퇴직
+    Object.assign(out, {
+      curStart: iso(c0), curEnd: iso(d0), curDays: fy ? S + Y : L,
+      monthlyDeadline: first ? iso(cutM ? last : A1 - 1) : null,
+      promoMonthly1: first && !cutM ? iso(addMonths(A1, -3)) : null,
+      promoMonthly2: first && !cutM ? iso(addMonths(A1, -1) - 1) : null,
+      promoExtra1: first && !cutM ? iso(addMonths(A1, -1)) : null,
+      promoExtra2: first && !cutM ? iso(A1 - 11) : null,
+      promoAnnualFrom: hasAnnual && !cutA ? iso(addMonths(d0 + 1, -6)) : null,
+      promoAnnualTo: hasAnnual && !cutA ? iso(addMonths(d0 + 1, -6) + 9) : null,
+      promoAnnual2: hasAnnual && !cutA ? iso(addMonths(d0 + 1, -2) - 1) : null,
+    });
+    if (cutM || cutA) flags.push('retired');
+    if (r8 !== null) {
+      out.entryHours = roundHalfUp(L * p.daily, 4);
+      out.fyHours = roundHalfUp(Z * p.daily, 4);
+    } else {
+      out.entryHours = null; out.fyHours = null;
+    }
+    return out;
+  }
+
+  // ---------- 퇴사 때 두 기준 비교 (시트의 [퇴사정산], 사용·조정 기록 없음) ----------
+  function calcSettlement(inp) {
+    const p = norm(inp);
+    const { hire, last, base } = p;
+    if (hire === null || (last === null && base === null)) return null;
+    const end = last !== null ? last : base;
+    const s = p.fyMonth;
+    const pt = partTime(p);
+    const cho = pt.cho;
+    const { mu, conv } = units(pt.r8, p.daily);
+    const monN = p.lowMonths || 0;
+    const hfy = fyStart(hire, s);
+    const rowsE = [], rowsF = [];
+    // 근속 연수에 끝이 없다: 끝 날짜까지 모든 해(30년이 넘어도 해마다 25일, 제60조④)
+    for (let k = 0; ; k++) {
+      const st = due(hire, 12 * k);
+      if (end < hire || st > end) break;
+      const en = due(hire, 12 * (k + 1)) - 1;
+      let days;
+      if (cho) days = 0;
+      else if (k === 0) days = Math.min(11, monthsDone(hire, end)) * mu;
+      else if (isNum(p.lowYear) && p.lowYear === year(st)) days = k === 1 && p.lowFirstZero ? 0 : monN * mu;
+      else days = conv(legalDays(k));
+      rowsE.push({ start: iso(st), end: iso(en), days, total: days + 0 });
+    }
+    const nxt = addMonths(hfy, 12);
+    for (let n = 0; ; n++) {
+      const f0 = addMonths(hfy, 12 * n);
+      if (end < hire || f0 > end) break;
+      const f1 = addMonths(hfy, 12 * (n + 1)) - 1;
+      const start = n === 0 ? hire : f0;
+      let g;
+      if (cho || n === 0) g = 0;
+      else if (isNum(p.lowYear) && p.lowYear === year(f0)) g = n === 1 && p.lowFirstZero ? 0 : monN * mu;
+      else if (n === 1) g = conv(roundMode(15 * (nxt - hire) / (nxt - hfy), p.rounding));
+      else g = conv(legalDays(n));
+      let cnt = 0;
+      if (!cho) {
+        const hi = Math.min(f1, end);
+        for (let k = 1; k <= 11; k++) { const d = due(hire, k); if (f0 <= d && d <= hi) cnt++; }
+      }
+      const monthly = cnt * mu;
+      rowsF.push({ start: iso(start), end: iso(f1), grant: g, monthly, total: g + monthly + 0 });
+    }
+    let te = 0, tf = 0;
+    for (const r of rowsE) if (r) te += r.total;
+    for (const r of rowsF) if (r) tf += r.total;
+    return { end: iso(end), hireFyStart: iso(hfy), rowsE, rowsF, entryTotal: te, fyTotal: tf, diff: roundHalfUp(te - tf, 2) };
+  }
+
+  // ---------- 연차가 생기는 날 목록 (화면용, until까지) ----------
+  /** method: 'entry' | 'fy'. 각 항목: { date, kind, n, days, hours, from, to }.
+   *  kind: 'monthly'(입사 1년 미만 1개월 개근 1일), 'annual'(입사일 기준 근속 n년), 'prorata'(회계연도 첫해 비례), 'fyAnnual'(회계연도 n번째).
+   *  퇴사일이 있으면 그날까지만 생긴다(그 날짜에 재직해야 생김). */
+  function listGrants(inp, untilIso, method) {
+    const p = norm(inp);
+    const { hire, last } = p;
+    const until = parse(untilIso);
+    if (hire === null || until === null) return [];
+    const end = last !== null ? Math.min(last, until) : until;
+    if (end < hire) return [];
+    const pt = partTime(p);
+    if (pt.cho) return [];
+    const { mu, conv } = units(pt.r8, p.daily);
+    const monN = p.lowMonths || 0;
+    const hours = (d) => (pt.r8 !== null ? roundHalfUp(d * p.daily, 4) : null);
+    const A1 = due(hire, 12);
+    const monthlyTo = last !== null && last < A1 - 1 ? last : A1 - 1;
+    const out = [];
+    for (let k = 1; k <= 11; k++) {
+      const d = due(hire, k);
+      if (d > end) break;
+      out.push({ date: iso(d), kind: 'monthly', n: k, days: mu, hours: hours(mu), from: iso(d), to: iso(monthlyTo), low: false });
+    }
+    const m = method === 'fy' ? 'fy' : 'entry';
+    if (m === 'entry') {
+      for (let k = 1; ; k++) {
+        const st = due(hire, 12 * k);
+        if (st > end) break;
+        const low = isNum(p.lowYear) && p.lowYear === year(st);
+        const lowFirst = low && k === 1;
+        const days = low ? (lowFirst && p.lowFirstZero ? 0 : monN * mu) : conv(legalDays(k));
+        let to = due(hire, 12 * (k + 1)) - 1;
+        if (last !== null && last < to) to = last;
+        out.push({ date: iso(st), kind: 'annual', n: k, days, hours: hours(days), from: iso(st), to: iso(to), low,
+          lowFirst, lowFirstSheet: lowFirst ? monN * mu : null });
+      }
+    } else {
+      const hfy = fyStart(hire, p.fyMonth);
+      const nxt = addMonths(hfy, 12);
+      for (let n = 1; ; n++) {
+        const f0 = addMonths(hfy, 12 * n);
+        if (f0 > end) break;
+        const low = isNum(p.lowYear) && p.lowYear === year(f0);
+        const lowFirst = low && n === 1;
+        let days;
+        if (low) days = lowFirst && p.lowFirstZero ? 0 : monN * mu;
+        else if (n === 1) days = conv(roundMode(15 * (nxt - hire) / (nxt - hfy), p.rounding));
+        else days = conv(legalDays(n));
+        let to = addMonths(hfy, 12 * (n + 1)) - 1;
+        if (last !== null && last < to) to = last;
+        const a365 = n === 1 && !low ? alt365(hire, hfy, nxt, p.rounding, conv) : null;
+        out.push({ date: iso(f0), kind: n === 1 ? 'prorata' : 'fyAnnual', n, days, hours: hours(days), from: iso(f0), to: iso(to), low,
+          lowFirst, lowFirstSheet: lowFirst ? monN * mu : null,
+          prorata: n === 1 ? { worked: nxt - hire, yearDays: nxt - hfy, rounded: roundMode(15 * (nxt - hire) / (nxt - hfy), p.rounding),
+            alt365Days: a365 } : null });
+      }
+    }
+    out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    return out;
+  }
+
+  return {
+    calcEmployee, calcSettlement, listGrants, legalDays,
+    // 화면에서 쓰는 날짜 도구
+    parse, iso, addMonths, due, weekday, roundHalfUp,
+    addDaysIso: (s, k) => { const n = parse(s); return n === null ? null : iso(n + k); },
+    addMonthsIso: (s, k) => { const n = parse(s); return n === null ? null : iso(addMonths(n, k)); },
+    OLD_LAW_LAST_HIRE, MONTHLY_RULE_FROM, OVER_YEARS,
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = LeaveCore;
+/* === LEAVE CORE END === */
+</script>
+<script>
+(function () {
+  'use strict';
+  var C = LeaveCore;
+  function $(id) { return document.getElementById(id); }
+  function todayIso() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fd(s) { // 2027. 3. 15.(월)
+    if (!s) return '';
+    var p = s.split('-'); var n = C.parse(s);
+    return (+p[0]) + '. ' + (+p[1]) + '. ' + (+p[2]) + '.(' + C.weekday(n) + ')';
+  }
+  function fdShort(s) { if (!s) return ''; var p = s.split('-'); return (+p[0]) + '. ' + (+p[1]) + '. ' + (+p[2]) + '.'; }
+  function num(x) { var r = Math.round(x * 100) / 100; return String(r); }
+  function numOrNull(v) { if (v === '' || v === null || v === undefined) return null; var n = Number(v); return Number.isFinite(n) ? n : null; }
+
+  function bad(id) { var el = $(id); return !!(el && el.validity && el.validity.badInput); } // 날짜를 덜 쳐서 칸이 빈 경우
+
+  function read() {
+    var part = $('type-part').checked;
+    var lowOn = $('low-box').open;
+    return {
+      hire: $('hire').value, last: $('last').value, base: $('base').value || todayIso(),
+      under5: $('size-under5').checked,
+      ctype: part ? 'part' : 'regular',
+      weeklyHours: part ? numOrNull($('wk').value) : null,
+      dailyHours: part ? numOrNull($('daily').value) : null,
+      stdHours: part ? (numOrNull($('std').value) === null ? 40 : numOrNull($('std').value)) : 40,
+      method: $('m-fy').checked ? 'fy' : 'entry',
+      fyMonth: Number($('fym').value), rounding: $('rnd').value,
+      lowYear: lowOn ? numOrNull($('lowYear').value) : null,
+      lowMonths: lowOn ? numOrNull($('lowMonths').value) : null,
+    };
+  }
+
+  // 출근율 80% 미만 칸: '출근율을 보는 1년 → 그다음 생기는 연차' 목록. 값은 그 연차가 생기는 해(계산 모듈의 입력)
+  function lowOptions(inp) {
+    if (C.parse(inp.hire) === null) return [];
+    var end = inp.last ? inp.last : C.addMonthsIso(inp.base, 12);
+    var gs = C.listGrants(Object.assign({}, inp, { lowYear: null, lowMonths: null }), end, inp.method)
+      .filter(function (g) { return g.kind !== 'monthly'; });
+    var prev = inp.hire;
+    return gs.map(function (g) {
+      var o = { value: g.date.slice(0, 4), text: fdShort(prev) + '~' + fdShort(C.addDaysIso(g.date, -1)) + ' → ' + fdShort(g.date) + ' 연차' + (g.n === 1 ? '(입사 첫 1년)' : '') };
+      prev = g.date;
+      return o;
+    });
+  }
+  var lowHtml = null;
+  function syncLow() {
+    var inp = read();
+    var opts = lowOptions(inp);
+    var html = '<option value="">' + (opts.length ? '고르세요' : (C.parse(inp.hire) === null ? '입사일을 넣으면 고를 수 있어요' : '고를 1년이 없어요')) + '</option>' +
+      opts.map(function (o) { return '<option value="' + o.value + '">' + esc(o.text) + '</option>'; }).join('');
+    if (html === lowHtml) return;
+    var sel = $('lowYear'), keep = sel.value;
+    sel.innerHTML = html; lowHtml = html;
+    sel.value = keep;
+    if (sel.value !== keep) sel.value = '';
+  }
+
+  function daysText(d, h) {
+    return '<b>' + num(d) + '일</b>' + (h !== null && h !== undefined ? ' <span class="hint" style="display:inline">(' + num(h) + '시간)</span>' : '');
+  }
+
+  function grantTitle(g, inp) {
+    if (g.kind === 'monthly') return '입사 ' + g.n + '개월 개근 월차';
+    if (g.low) return '출근율 80% 미만 다음 해 연차';
+    if (g.kind === 'annual') return '근속 ' + g.n + '년 연차';
+    if (g.kind === 'prorata') return '회계연도 첫해 비례 연차';
+    return '회계연도 연차(근속 ' + g.n + '년으로 셈)';
+  }
+  function grantWhy(g, inp, pt) {
+    var w = '';
+    if (g.kind === 'monthly') w = '1개월 개근마다 1일(제60조②), 최대 11일';
+    else if (g.lowFirst) w = '입사 첫 1년 출근율 80% 미만: 15일은 생기지 않고, 그 1년의 개근 달은 이미 월차로 받아 0일(해석이 갈림, 위 알림)';
+    else if (g.low) w = '직전 1년 출근율 80% 미만: 개근한 ' + (inp.lowMonths || 0) + '개월 × 1일(제60조②)';
+    else if (g.kind === 'prorata') {
+      var raw = 15 * g.prorata.worked / g.prorata.yearDays, rawS = String(Math.round(raw * 10000) / 10000);
+      w = '15일 × 입사한 회계연도에 일한 ' + g.prorata.worked + '일 ÷ ' + g.prorata.yearDays + '일 = ' + rawS + '일' + (num(g.prorata.rounded) !== rawS ? ' → ' + num(g.prorata.rounded) + '일(올림)' : '') + '. 고용노동부 해석: 입사 다음 해에 근속기간 비례';
+      if (g.prorata.alt365Days !== null) w += '. 윤년이라 366으로 나눔(365로 나누면 ' + num(g.prorata.alt365Days) + '일, 해석이 갈림)';
+    } else {
+      var n = g.n, L = C.legalDays(n), plus = L - 15;
+      w = '15일(제60조①)' + (plus > 0 ? ' + 가산 ' + plus + '일(제60조④)' : '') + (15 + Math.floor((n - 1) / 2) > 25 ? ', 25일 한도' : '');
+      if (g.kind === 'fyAnnual') w += '. 입사한 회계연도를 1년으로 세어 근속 ' + n + '년';
+    }
+    if (pt && !g.low && g.kind !== 'monthly') w += ' → 단시간 시간 비례(아래)';
+    return w;
+  }
+
+  var ROUND_NAME = { ceil2: '소수 둘째 자리 올림', half: '0.5일 단위 올림', day: '1일 단위 올림' };
+  // 인쇄본에 남길 '넣은 값' 한 줄(화면에서는 숨김)
+  function printSummary(inp) {
+    var el = $('print-sum');
+    if (!el) return;
+    if (!inp.hire) { el.innerHTML = ''; return; }
+    var parts = ['입사일 ' + fdShort(inp.hire), '기준일 ' + fdShort(inp.base)];
+    if (inp.last) parts.push('퇴사일 ' + fdShort(inp.last));
+    parts.push(inp.under5 ? '상시 5명 미만' : '상시 5명 이상');
+    parts.push(inp.ctype === 'part' ? '단시간(주 ' + (inp.weeklyHours === null ? '-' : num(inp.weeklyHours)) + '시간, 하루 ' + (inp.dailyHours === null ? '-' : num(inp.dailyHours)) + '시간, 통상 근로자 주 ' + num(inp.stdHours) + '시간)' : '통상 근무');
+    parts.push(inp.method === 'fy' ? '회계연도 기준(' + inp.fyMonth + '월 시작, 첫해 ' + ROUND_NAME[inp.rounding] + ')' : '입사일 기준');
+    if (inp.lowYear !== null) parts.push('출근율 80% 미만 → ' + inp.lowYear + '년에 생기는 연차, 개근 ' + (inp.lowMonths === null ? 0 : inp.lowMonths) + '개월');
+    el.innerHTML = '<b>넣은 값</b> ' + esc(parts.join(' · ')) + '<br><span class="hint" style="display:inline">내 연차 계산기 · ' + fdShort(todayIso()) + ' 인쇄 · 참고용 계산(법률 자문 아님)</span>';
+  }
+
+  function render() {
+    var inp = read();
+    var out = $('result');
+    var live = $('live');
+    printSummary(inp);
+    if (!inp.hire) {
+      out.innerHTML = '<div class="card empty"><b>입사일을 넣으면 결과가 바로 나옵니다.</b>입력값은 이 화면 안에서만 계산되고 어디에도 보내지 않습니다.<br><br>먼저 둘러보려면 <b style="display:inline;font-size:inherit">예시로 채우기</b>를 누르세요.</div>';
+      if (live) live.textContent = '';
+      return;
+    }
+    var r = C.calcEmployee(inp);
+    var h = [];
+    if (!r.valid) {
+      var msg = r.flags.indexOf('lastBeforeHire') >= 0 ? '퇴사일이 입사일보다 앞입니다. 날짜를 확인해 주세요.'
+        : r.flags.indexOf('needHire') >= 0 ? '입사일을 확인해 주세요.'
+        : '기준일에 아직 입사 전입니다. 기준일을 입사일 뒤로 바꿔 주세요.';
+      out.innerHTML = '<div class="note bad"><b>계산할 수 없어요</b>' + esc(msg) + '</div>';
+      if (live) live.textContent = '계산할 수 없어요. ' + msg;
+      return;
+    }
+    var f = r.flags;
+    var u5 = f.indexOf('under5') >= 0;
+    var pt = r.hoursPerNormalDay !== null && r.hoursPerNormalDay !== undefined;
+    var daily = inp.dailyHours, wk = inp.weeklyHours;
+    var fy = inp.method === 'fy';
+    var part = inp.ctype === 'part';
+    // 목록 범위: 퇴사일이 있으면 그날까지, 없으면 기준일 2년 뒤까지
+    var until = inp.last ? (inp.last > inp.base ? inp.last : inp.base) : C.addMonthsIso(inp.base, 24);
+    var grants = C.listGrants(inp, until, inp.method);
+    var K = r.calcDate;
+    var retiredNow = inp.last && inp.last <= inp.base;
+
+    // 단시간 시간 점검(계산은 그대로, 화면에서 알림)
+    var hourIssues = [];
+    if (part) {
+      if (wk !== null && wk <= 0) hourIssues.push('주 소정근로시간이 0 이하입니다.');
+      if (daily !== null && daily <= 0) hourIssues.push('하루 소정근로시간이 0 이하입니다.');
+      if (wk !== null && wk > 40) hourIssues.push('주 소정근로시간이 40시간을 넘습니다. 소정근로시간은 법정 근로시간(주 40시간) 안에서 정한 계약 시간이고 연장근로는 빼고 적습니다.');
+      if (daily !== null && daily > 24) hourIssues.push('하루 소정근로시간이 24시간을 넘습니다.');
+      if (wk !== null && daily !== null && wk > 0 && daily > wk) hourIssues.push('하루 시간이 주 시간보다 깁니다.');
+      if (inp.stdHours !== null && inp.stdHours <= 0) hourIssues.push('통상 근로자의 주 소정근로시간이 0 이하입니다.');
+    }
+    var ptBad = part && ((wk !== null && wk <= 0) || (daily !== null && daily <= 0));
+    var ptNeed = part && !ptBad && !r.cho && (f.indexOf('ptHoursMissing') >= 0 || f.indexOf('ptDailyMissing') >= 0);
+
+    // ---- 1. 요약 ----
+    var body = '', liveText = '';
+    if (ptBad || ptNeed) {
+      body += '<div class="label">단시간 근무</div><div class="need">' + (ptBad ? '근무 시간을 확인해 주세요' : '주·하루 소정근로시간을 넣어 주세요') + '</div>' +
+        '<p class="period">계약서의 주 소정근로시간과 하루 소정근로시간을 넣으면 시간 비례로 계산합니다. 넣기 전 아래 목록은 통상 근로자 일수입니다.</p>';
+      liveText = '단시간 근무 시간을 넣어 주세요';
+    } else if (r.cho) {
+      body += '<div class="label">생기는 연차</div><div class="big">0<small>일</small></div>' +
+        '<p class="period">주 소정근로시간이 15시간 미만(초단시간)이면 연차 규정이 적용되지 않습니다(근로기준법 제18조③). 4주 평균으로 봅니다.</p>';
+      liveText = '생기는 연차 0일(초단시간)';
+    } else {
+      var label, extra = '';
+      if (!fy) {
+        label = r.yearsDone === 0 ? '입사 1년 미만: 지금까지 생긴 월차' : '지금 연차 기간에 생긴 연차';
+      } else {
+        label = r.fyIndex === 0 ? '입사한 회계연도: 지금까지 생긴 월차' : '이번 회계연도에 쓸 수 있게 생긴 연차';
+      }
+      var curH = pt ? C.roundHalfUp(r.curDays * daily, 4) : null;
+      body += '<div class="label">' + label + (retiredNow ? ' (퇴사일 기준)' : '') + '</div>' +
+        '<div class="big">' + num(r.curDays) + '<small>일</small>' + (pt ? '<span class="hrs">= ' + num(curH) + '시간</span>' : '') + '</div>';
+      liveText = label + ' ' + num(r.curDays) + '일';
+      if (!u5) {
+        var curLow = grants.filter(function (g) { return g.kind !== 'monthly' && g.low && g.from <= K && K <= g.to; })[0];
+        var basis;
+        if (curLow) basis = curLow.lowFirst ? '입사 첫 1년 출근율 80% 미만으로 고른 계산입니다(아래 \'해석이 갈림\').' : '직전 1년 출근율 80% 미만으로 고른 계산입니다(개근한 달마다 1일, 제60조②).';
+        else if ((!fy && r.yearsDone === 0) || (fy && r.fyIndex === 0)) basis = '법이 정한 최소 일수입니다(1개월 개근한 달마다 1일, 결근한 달은 생기지 않음). 회사 규정이 더 많으면 그것을 따릅니다.';
+        else if (!fy) basis = '법이 정한 최소 일수입니다(직전 1년 출근율 80% 이상일 때). 회사 규정이 더 많으면 그것을 따릅니다.';
+        else basis = '회사의 회계연도 방식으로 센 일수입니다(출근율 80% 이상' + (r.fyMonthlyCounted > 0 ? ', 월차는 개근한 달' : '') + '). 퇴직 때 입사일 기준보다 적으면 차이를 정산합니다(아래 비교).';
+        body += '<p class="basis">' + basis + '</p>';
+      }
+      if (!fy && r.yearsDone === 0) {
+        body += '<p class="period"><b>' + fd(r.monthlyDeadline) + '</b>까지 사용' + (f.indexOf('retired') >= 0 ? ' (퇴사일)' : ' (입사 1년이 되기 전날)') + '</p>';
+      } else if (!fy) {
+        body += '<p class="period"><b>' + fd(r.curStart) + ' ~ ' + fd(f.indexOf('retired') >= 0 ? inp.last : r.curEnd) + '</b>에 사용</p>';
+      } else {
+        body += '<p class="period">회계연도 <b>' + fd(r.curStart) + ' ~ ' + fd(r.curEnd) + '</b>' + (f.indexOf('retired') >= 0 && inp.last ? ' · 퇴사일 ' + fdShort(inp.last) + '까지 사용' : '') + '</p>';
+        var items = [];
+        if (r.fyIndex >= 1) items.push(['회계연도 연차' + (r.fyIndex === 1 ? '(첫해 비례)' : ''), r.fyGrant]);
+        if (r.fyMonthlyCounted > 0) items.push(['입사 1년 미만 월차(' + fdShort(r.monthlyDeadline) + '까지)', r.fyMonthlyCounted]);
+        if (items.length > 1 || (items.length === 1 && items[0][0].indexOf('월차') >= 0)) {
+          extra = '<ul class="split">' + items.map(function (it) { return '<li><span>' + esc(it[0]) + '</span><span>' + num(it[1]) + '일</span></li>'; }).join('') + '</ul>';
+        }
+        if (r.fyIndex === 0) {
+          var nextFy = C.addDaysIso(r.curEnd, 1);
+          if (inp.last && inp.last < nextFy) extra += '<p class="period">퇴사일이 다음 회계연도 첫날(' + fd(nextFy) + ') 전이라 회계연도 방식의 첫해 비례 연차는 생기지 않습니다. 법정 일수와의 차이는 아래 \'두 기준 비교\'를 보세요.</p>';
+          else extra += '<p class="period">다음 회계연도 첫날(' + fd(nextFy) + ')에 첫해 비례 연차가 생깁니다.</p>';
+        }
+      }
+      body += extra;
+    }
+    if (!r.cho) {
+      var mrest = r.monthsDone - 12 * r.yearsDone;
+      var ten = '근속 ' + r.yearsDone + '년 ' + mrest + '개월 · ' + (retiredNow ? '퇴사일 ' : '기준일 ') + fd(K);
+      if (!ptBad && !ptNeed) {
+        var soFar = C.calcSettlement(Object.assign({}, inp, { last: '', base: K }));
+        var soFarTotal = soFar ? (fy ? soFar.fyTotal : soFar.entryTotal) : 0;
+        ten += '<br>입사부터 ' + (retiredNow ? '퇴사일' : '기준일') + '까지 생긴 연차 합계 ' + num(soFarTotal) + '일(쓴 일수 빼기 전)';
+      }
+      body += '<div class="tenure">' + ten + '</div>';
+      var nxt = null;
+      for (var i = 0; i < grants.length; i++) { if (grants[i].date > K) { nxt = grants[i]; break; } }
+      if (ptBad || ptNeed) {
+        // 시간을 넣기 전에는 '다음' 일수를 보여 주지 않는다
+      } else if (nxt) {
+        body += '<div class="next">다음: <b>' + fd(nxt.date) + '</b>에 <b>' + num(nxt.days) + '일</b>' + (pt ? '(' + num(nxt.hours) + '시간)' : '') + ' · ' + esc(grantTitle(nxt, inp)) +
+          (nxt.kind === 'annual' && nxt.n === 1 ? '<br><span class="hint" style="display:inline">1년을 채운 다음 날인 이날에도 재직해야 생깁니다(대법원 2021다227100).</span>' : '') + '</div>';
+      } else if (inp.last) {
+        body += '<div class="next">퇴사일까지 더 생기는 연차가 없습니다.</div>';
+      }
+    }
+    var hero = '<div class="card hero">';
+    if (u5) {
+      hero += '<div class="u5head"><b>상시 5명 미만 사업장: 법으로 정해진 연차가 없습니다</b>연차휴가(근로기준법 제60조)와 사용 촉진·연차미사용수당(제61조)은 상시 5명 미만 사업장에 적용되지 않습니다(제11조, 시행령 제7조 별표1). 5명 미만이던 회사가 5명 이상이 되면 그때부터 따로 셉니다.</div>' +
+        '<div class="label">법으로 정해진 연차</div><div class="big">0<small>일</small></div>' +
+        '<div class="ref"><div class="ref-t">참고: 회사가 근로계약·취업규칙으로 법과 같은 방식의 연차를 주기로 정했다면</div>' + body + '</div>';
+      liveText = '상시 5명 미만 사업장: 법으로 정해진 연차 0일';
+    } else {
+      hero += body;
+    }
+    hero += '</div>';
+    h.push(hero);
+    if (live) live.textContent = liveText;
+
+    // ---- 2. 알림 ----
+    var notes = [];
+    if (hourIssues.length) notes.push(['bad', '근무 시간 확인', hourIssues.join(' ') + ' 계약서의 시간을 확인해 주세요.']);
+    if (bad('last')) notes.push(['bad', '퇴사일이 덜 입력됨', '퇴사일 칸의 날짜가 완성되지 않아 퇴사일 없이 계산했습니다.']);
+    if (bad('base')) notes.push(['bad', '기준일이 덜 입력됨', '기준일 칸의 날짜가 완성되지 않아 오늘 기준으로 계산했습니다.']);
+    if (f.indexOf('retired') >= 0) {
+      if (u5) notes.push(['info', '퇴직 때 남은 연차', '5명 미만 사업장은 법으로 정한 연차미사용수당이 없습니다. 근로계약·취업규칙에 연차와 수당을 정했다면 그 내용을 따릅니다.']);
+      else notes.push(['info', '퇴직하면 남은 연차는 수당', '퇴사일까지 쓰지 못한 연차(월차 포함)는 회사의 사용 촉진과 상관없이 연차미사용수당 대상입니다(고용노동부).']);
+    }
+    if (f.indexOf('ptHoursMissing') >= 0 && !r.cho) notes.push(['', '단시간 근무 시간 적기', '주 소정근로시간과 하루 소정근로시간을 적으면 시간 비례로 계산합니다. 지금은 통상 일수로 보여 줍니다.']);
+    if (f.indexOf('ptDailyMissing') >= 0) notes.push(['', '하루 소정근로시간 적기', '하루 시간을 적어야 시간 비례 연차를 "그 사람의 하루" 일수로 바꿀 수 있습니다. 지금은 통상 일수로 보여 줍니다.']);
+    if (f.indexOf('lowMonthsMissing') >= 0) notes.push(['', '개근한 달 수 적기', '출근율 80% 미만인 1년을 골랐으면 그 1년 동안 개근한 달 수도 적어 주세요. 비워 두면 0일로 계산됩니다.']);
+    var lf = grants.filter(function (g) { return g.lowFirst; })[0];
+    if (lf) notes.push(['', '해석이 갈림: 입사 첫 1년의 출근율 80% 미만', fdShort(lf.date) + '에 생기는 ' + (lf.kind === 'annual' ? '근속 1년 연차' : '첫해 비례 연차') + '를 0일로 계산했습니다. 입사 첫 1년의 출근율이 80% 미만이면 1년 이상 근로자의 연차는 생기지 않고(제60조①), 그 1년 동안 개근한 달의 1일씩(최대 11일)은 이미 월차로 받았기 때문입니다(제60조②). 개근한 달 수만큼(' + num(lf.lowFirstSheet) + '일) 한 번 더 생긴다고 보는 견해도 있지만, 공식 해석을 찾지 못해 적은 쪽을 보여 줍니다. 노무사나 1350에 확인하세요.']);
+    var pro = grants.filter(function (g) { return g.kind === 'prorata' && g.prorata && g.prorata.alt365Days !== null; })[0];
+    if (pro) notes.push(['', '해석이 갈림: 윤년의 첫해 비례', '입사한 회계연도가 366일(윤년)이라 15일 × 일한 ' + pro.prorata.worked + '일 ÷ 366일로 계산해 ' + num(pro.days) + '일입니다. 흔히 쓰는 식처럼 365일로 나누면 ' + num(pro.prorata.alt365Days) + '일입니다. 고용노동부 해석은 "근속기간에 비례"까지만 정해 어느 쪽이 맞다고 할 수 없어 적은 쪽을 보여 줍니다. 회사 규정을 확인하세요.']);
+    if (f.indexOf('oldLaw') >= 0) notes.push(['info', '2017년 5월 29일 이전 입사', '이때까지 입사한 분은 옛 법(첫해 월차를 2년차 15일에서 빼던 제60조③)이 적용됐을 수 있어, 그 시기의 연차는 노무사에게 확인하세요. 지금 계산은 현행법 기준입니다.']);
+    var mon0 = grants.filter(function (g) { return g.kind === 'monthly'; })[0];
+    if (f.indexOf('oldLaw') < 0 && mon0 && mon0.date < C.MONTHLY_RULE_FROM) notes.push(['info', '2020년 3월 31일 전에 생긴 월차', '입사 1년 미만 월차를 "입사 1년이 되기 전날까지" 쓰게 한 규정(제60조⑦)은 2020. 3. 31. 개정으로 생겼습니다. 그 전에 생긴 월차는 사용 기한이 목록과 달랐을 수 있습니다. 지난 일이라 필요하면 노무사에게 확인하세요.']);
+    if (f.indexOf('over30') >= 0) notes.push(['info', '근속 30년 넘음', '30년이 넘어도 해마다 25일씩 생기고(제60조④ 25일 한도), 입사부터 합계에도 모두 들어갑니다. 지난 연차는 목록에서 접어 두었습니다.']);
+    if (inp.last && !r.cho && !u5) {
+      var atLast = C.calcEmployee(Object.assign({}, inp, { base: inp.last }));
+      if (atLast.valid && atLast.periodEnd === inp.last) {
+        var nextDays = C.listGrants(Object.assign({}, inp, { last: '' }), C.addDaysIso(inp.last, 1), 'entry').filter(function (g) { return g.date === C.addDaysIso(inp.last, 1); });
+        notes.push(['', '1년을 채운 날에 퇴사하면', '퇴사일 다음 날(' + fdShort(C.addDaysIso(inp.last, 1)) + ')에 생길 연차' + (nextDays.length ? ' ' + num(nextDays[0].days) + '일' : '') + '은 생기지 않습니다. 1년 근로를 마친 다음 날에도 재직해야 생기기 때문입니다(대법원 2021다227100, 고용노동부 2021. 12. 16. 해석). 계약서의 마지막 날이 맞는지 확인하세요. 다만 회사 규정이나 안내가 연차 발생일을 앞당겨 정했고 실제로 그렇게 운영했다면 다를 수 있습니다(대법원 2026. 9. 3. 선고 2024다206043).']);
+      }
+    }
+    if (inp.last && inp.last > inp.base) notes.push(['info', '퇴사일이 기준일보다 뒤', '지금 결과는 기준일 기준이고, 목록에는 퇴사일까지 생기는 연차를 보여 줍니다.']);
+    if (notes.length) h.push('<div class="stack">' + notes.map(function (n) { return '<div class="note ' + n[0] + '"><b>' + esc(n[1]) + '</b>' + esc(n[2]) + '</div>'; }).join('') + '</div>');
+
+    // ---- 3. 생기는 날 목록 ----
+    if (!r.cho && grants.length) {
+      var monthly = grants.filter(function (g) { return g.kind === 'monthly'; });
+      var others = grants.filter(function (g) { return g.kind !== 'monthly'; });
+      function status(g) {
+        if (g.date > K) return ['soon', '예정'];
+        if (g.to < K) return ['past', '기간 지남'];
+        return ['now', '지금 사용 기간'];
+      }
+      function li(g, title, why) {
+        var st = status(g);
+        return '<li class="' + (st[0] === 'past' ? 'past' : '') + '"><div class="when">' + fd(g.date) + '<br><span class="badge ' + st[0] + '">' + st[1] + '</span></div>' +
+          '<div><span class="days">' + num(g.days) + '일' + (pt ? ' · ' + num(g.hours) + '시간' : '') + '</span><span class="what">' + esc(title) + '</span></div>' +
+          '<div class="use">' + fdShort(g.from) + ' ~ ' + fdShort(g.to) + ' 사용</div>' +
+          (why ? '<div class="why">' + esc(why) + '</div>' : '') + '</li>';
+      }
+      var tl = '<div class="card"><h2>' + (u5 ? '참고: 회사가 법과 같은 방식으로 줄 때 연차가 생기는 날' : '연차가 생기는 날과 쓸 수 있는 기간') + '</h2>';
+      tl += '<p class="hint" style="margin-top:-6px">' + (inp.last ? '입사일부터 퇴사일까지' : '입사일부터 기준일 2년 뒤까지') + ' · ' + (fy ? '회계연도 기준' : '입사일 기준') + (pt ? ' · 하루 ' + num(daily) + '시간 기준 일수' : '') + (ptBad || ptNeed ? ' · 시간을 넣기 전이라 통상 근로자 일수' : '') + '</p>';
+      var parts = [];
+      if (monthly.length) {
+        var mDone = monthly.filter(function (g) { return g.date <= K; }).length;
+        var mSum = monthly.reduce(function (a, g) { return a + g.days; }, 0);
+        var m0 = monthly[0], mN = monthly[monthly.length - 1];
+        var stM = mN.date > K ? 'soon' : (mN.to < K ? 'past' : 'now');
+        var labM = { soon: '일부 예정', past: '기간 지남', now: '지금 사용 기간' }[stM];
+        parts.push('<li class="' + (stM === 'past' ? 'past' : '') + '"><div class="when">' + fd(m0.date) + '<br>~ ' + fdShort(mN.date) + '<br><span class="badge ' + stM + '">' + labM + '</span></div>' +
+          '<div><span class="days">' + num(mSum) + '일' + (pt ? ' · ' + num(C.roundHalfUp(mSum * daily, 4)) + '시간' : '') + '</span><span class="what">입사 1년 미만 월차 ' + monthly.length + '번</span></div>' +
+          '<div class="use">생긴 날부터 ' + fdShort(m0.to) + '까지 사용' + (m0.to !== C.addDaysIso(r.firstAnniversary, -1) ? ' (퇴사일)' : ' (입사 1년이 되기 전날)') + '</div>' +
+          '<div class="why">매달 입사일과 같은 날(그 달에 없으면 다음 달 1일)에 1일씩, 최대 11일(제60조②, 민법 제160조). 기준일까지 ' + mDone + '번 생김. 결근한 달은 생기지 않습니다.</div>' +
+          '<details class="fold"><summary>날짜별로 보기</summary><ul class="tl">' + monthly.map(function (g) { return li(g, grantTitle(g, inp), ''); }).join('') + '</ul></details></li>');
+      }
+      var past = [], rest = [];
+      others.forEach(function (g) { (status(g)[0] === 'past' ? past : rest).push(g); });
+      var pastHtml = past.map(function (g) { return li(g, grantTitle(g, inp), grantWhy(g, inp, pt)); }).join('');
+      var restHtml = rest.map(function (g) { return li(g, grantTitle(g, inp), grantWhy(g, inp, pt)); }).join('');
+      tl += '<ul class="tl">' + parts.join('');
+      if (past.length > 2) tl += '<li style="display:block"><details class="fold"><summary>지난 연차 ' + past.length + '번 보기</summary><ul class="tl">' + pastHtml + '</ul></details></li>';
+      else tl += pastHtml;
+      tl += restHtml + '</ul>';
+      if (pt) {
+        var r8 = r.hoursPerNormalDay;
+        var ceilH = function (x) { return Math.ceil(Math.round(x * 1e6) / 1e6); };
+        tl += '<div class="note info" style="margin-top:10px"><b>단시간 근로자의 시간 비례</b>통상 근로자의 연차 일수 × 주 ' + num(inp.weeklyHours) + '시간 ÷ 주 ' + num(inp.stdHours) + '시간 × 8시간. 통상 1일 = ' + num(Math.round(r8 * 10000) / 10000) + '시간이고, 1시간 미만은 1시간으로 올립니다(근로기준법 시행령 제9조① 별표2). 예: 15일 → ' + ceilH(15 * r8) + '시간 = 하루 ' + num(daily) + '시간 기준 ' + num(ceilH(15 * r8) / daily) + '일. 월차 1개월분은 ' + ceilH(r8) + '시간.</div>';
+      }
+      tl += '</div>';
+      h.push(tl);
+    }
+
+    // ---- 4. 회계연도: 퇴사 때 두 기준 비교 ----
+    if (fy && !r.cho) {
+      var s = C.calcSettlement(inp);
+      if (s) {
+        var title = (u5 ? '참고: ' : '') + (inp.last ? '퇴사할 때 두 기준 비교' : '기준일에 그만둔다고 하면(두 기준 비교)');
+        var cmp = '<div class="card"><h2>' + title + '</h2><p class="hint" style="margin-top:-6px">입사일 ' + fdShort(inp.hire) + ' ~ ' + fdShort(s.end) + '에 생긴 연차의 합계(쓴 일수는 빼지 않음)</p>' +
+          '<div class="cmp"><div><div class="k">입사일 기준</div><div class="v">' + num(s.entryTotal) + '일</div></div><div><div class="k">회계연도 기준</div><div class="v">' + num(s.fyTotal) + '일</div></div></div>';
+        if (u5) cmp += '<div class="note info"><b>5명 미만 사업장</b>법으로 정한 연차가 없어 위 숫자는 참고 값입니다. 근로계약·취업규칙에 연차와 퇴직 때 처리 방법을 정했다면 그 내용을 따릅니다.</div>';
+        else if (s.diff > 0) cmp += '<div class="note"><b>입사일 기준이 ' + num(s.diff) + '일 더 많습니다</b>회계연도 기준으로 운영하는 회사라도 퇴직할 때 입사일 기준보다 적으면, 모자란 일수를 정산(수당)해야 한다는 것이 고용노동부 해석입니다(근로기준과-5802, 근로개선정책과-5352).</div>';
+        else if (s.diff < 0) cmp += '<div class="note info"><b>회계연도 기준이 ' + num(-s.diff) + '일 더 많습니다</b>이 경우 회사는 보통 회계연도 기준대로 정산합니다(고용노동부 근로기준과-5802). 취업규칙에 퇴직 때 입사일 기준으로 다시 계산하는 규정이 있으면 그것을 따릅니다.</div>';
+        else cmp += '<div class="note info"><b>두 기준의 합계가 같습니다</b></div>';
+        var rowsF = s.rowsF.filter(function (x) { return x; });
+        cmp += '<details class="fold"><summary>회계연도별로 보기</summary><table class="rows"><thead><tr><th>기간</th><th class="n">연차</th><th class="n">월차</th></tr></thead><tbody>' +
+          rowsF.map(function (x) { return '<tr><td>' + fdShort(x.start) + ' ~ ' + fdShort(x.end) + '</td><td class="n">' + num(x.grant) + '</td><td class="n">' + num(x.monthly) + '</td></tr>'; }).join('') +
+          '</tbody></table></details></div>';
+        h.push(cmp);
+      }
+    }
+
+    // ---- 5. 사용 촉진과 수당 ----
+    if (!r.cho && u5) {
+      h.push('<div class="card"><h2>안 쓴 연차는 어떻게 되나요?</h2><p style="margin:0">상시 5명 미만 사업장에는 연차휴가·사용 촉진·연차미사용수당 규정(제60조·제61조)이 적용되지 않아, 법으로 수당을 청구할 권리는 없습니다. 근로계약·취업규칙·단체협약에 연차와 수당을 정했다면 그 내용을 따릅니다.</p></div>');
+    } else if (!r.cho) {
+      var pr = [];
+      if (r.promoMonthly1) pr.push('<li><b>입사 1년 미만 월차</b>: 회사는 ' + fdShort(r.promoMonthly1) + ' ~ ' + fdShort(C.addDaysIso(r.promoMonthly1, 9)) + '에 남은 일수를 알리고 쓸 날을 정해 달라고 서면으로 촉구, ' + fdShort(r.promoMonthly2) + '까지 사용 시기를 서면 통보(제61조②). 그 뒤 생긴 월차는 ' + fdShort(r.promoExtra1) + ' ~ ' + fdShort(C.addDaysIso(r.promoExtra1, 4)) + ' 촉구, ' + fdShort(r.promoExtra2) + '까지 통보.</li>');
+      if (r.promoAnnualFrom) pr.push('<li><b>' + (fy ? '이번 회계연도 연차' : '지금 기간 연차') + '</b>: 회사는 ' + fdShort(r.promoAnnualFrom) + ' ~ ' + fdShort(r.promoAnnualTo) + '에 서면 촉구, ' + fdShort(r.promoAnnual2) + '까지 사용 시기를 서면 통보(제61조①).</li>');
+      var pc = '<div class="card"><h2>안 쓴 연차는 어떻게 되나요?</h2>' +
+        '<p style="margin:0 0 8px">연차는 사용 기간이 끝나면 쓸 권리가 없어집니다(근로기준법 제60조). 그러나 <b>회사가 ' + (pr.length ? '아래 시기에 ' : '') + '서면으로 사용을 촉진하지 않았다면</b>, 남은 일수만큼 연차미사용수당을 받을 수 있습니다(제61조, 대법원 2003다48549).' + (f.indexOf('retired') >= 0 ? ' <b>퇴직으로 못 쓴 연차는 촉진과 상관없이 수당 대상</b>입니다.' : '') + '</p>';
+      if (pr.length) pc += '<ul class="law">' + pr.join('') + '</ul><p class="hint">날짜는 조문 문구대로 센 참고 값입니다.' + (fy && r.fyIndex === 1 ? ' 회계연도 첫해 비례 연차에도 이 촉진이 효력이 있는지는 공식 해석을 찾지 못했습니다.' : '') + '</p>';
+      pc += '</div>';
+      h.push(pc);
+    }
+
+    // ---- 6. 근거 ----
+    var law = [];
+    if (u5) law.push('<li><b>상시 5명 미만 사업장에는 연차휴가(제60조)·사용 촉진과 수당(제61조) 규정이 적용되지 않음</b> <span class="src">제11조, 시행령 제7조 별표1. 아래는 5명 이상 사업장의 규칙(참고)</span></li>');
+    law.push('<li>입사 1년 미만: 1개월 개근마다 1일, 최대 11일 <span class="src">근로기준법 제60조②, 법제처 해석 24-0345(1년 미만 월차와 15일은 따로)</span></li>');
+    law.push('<li>1년간 80% 이상 출근: 15일. 1년을 채운 다음 날에도 재직해야 생김(1년 계약으로 딱 1년 일하면 최대 11일) <span class="src">제60조①, 대법원 2021다227100, 2016다48297</span></li>');
+    law.push('<li>3년 이상: 처음 1년을 넘는 2년마다 1일 가산, 25일 한도(30년이 넘어도 25일) <span class="src">제60조④</span></li>');
+    law.push('<li>사용 기간: 1년(1년 미만 월차는 입사 1년이 되기 전날까지), 촉진을 안 했거나 퇴직하면 남은 일수는 수당 <span class="src">제60조⑦(2027. 6. 10.부터 ⑧), 제61조, 대법원 2003다48549</span></li>');
+    law.push('<li>날짜 세는 법: 입사일과 같은 날짜, 그 달에 없으면 다음 달 1일(예: 1월 31일 입사 → 3월 1일) <span class="src">민법 제160조</span></li>');
+    if (fy) law.push('<li>회계연도 기준: 입사 다음 회계연도에 근속기간 비례로 주고, 그다음부터 입사한 회계연도를 1년으로 세어 15일 + 가산. 퇴직 때 입사일 기준보다 적으면 정산 <span class="src">고용노동부 해석(근로기준과-5802, 근로개선정책과-5352: 전재본으로 확인). 비례 계산식·소수 처리·가산 연수 세는 법은 공식 원문이 없어 회사 규정 확인</span></li>');
+    if (inp.ctype === 'part') law.push('<li>단시간 근로자: 주 15시간 미만이면 연차 없음, 그 밖에는 통상 근로자 연차 × 주 시간 비율 × 8시간(1시간 미만 올림) <span class="src">제18조③, 시행령 제9조① 별표2</span></li>');
+    if (inp.lowYear !== null) law.push('<li>직전 1년 출근율 80% 미만: 개근한 달마다 1일. 입사 첫 1년을 고르면 그 연차는 0일(첫해 개근 달은 이미 월차로 받음, 공식 해석 없음). 업무상 부상·질병 휴업, 임신·출산 휴가, 육아휴직, 육아기·임신기 근로시간 단축으로 줄어든 시간은 출근으로 봄 <span class="src">제60조②⑥, 법제처 해석 24-0114(1년 이상 근로자)</span></li>');
+    h.push('<div class="card"><h2>계산 근거</h2><ol class="law">' + law.join('') + '</ol><p class="hint">원문: <a href="https://www.law.go.kr/법령/근로기준법" target="_blank" rel="noopener noreferrer">근로기준법</a> · <a href="https://www.law.go.kr/법령/근로기준법시행령" target="_blank" rel="noopener noreferrer">근로기준법 시행령</a> (국가법령정보센터). 고용노동부 해석 일부는 원문 화면을 찾지 못해 전재본으로 확인했습니다. 회사 규정이 더 유리하면 그것을 따르고, 판단이 어려우면 고용노동부 1350이나 공인노무사에게 확인하세요.</p></div>');
+
+    out.innerHTML = h.join('');
+  }
+
+  function syncBoxes() {
+    $('part-box').classList.toggle('hidden', !$('type-part').checked);
+    $('fy-box').classList.toggle('hidden', !$('m-fy').checked);
+    // :has()를 모르는 옛 브라우저용: 고른 버튼에 색
+    document.querySelectorAll('.seg input').forEach(function (el) { if (el.parentNode && el.parentNode.classList) el.parentNode.classList.toggle('on', el.checked); });
+    syncLow();
+  }
+  function onChange() { syncBoxes(); render(); }
+
+  $('base').value = todayIso();
+  document.querySelectorAll('input,select').forEach(function (el) { el.addEventListener('input', onChange); el.addEventListener('change', onChange); });
+  $('low-box').addEventListener('toggle', render);
+  $('btn-today').addEventListener('click', function () { $('base').value = todayIso(); onChange(); });
+  $('btn-print').addEventListener('click', function () { window.print(); });
+  // 인쇄할 때 접힌 칸(날짜별 월차, 지난 연차, 회계연도별 표)을 펼쳐 두고, 끝나면 되돌린다
+  if (window.addEventListener) {
+    var opened = [];
+    window.addEventListener('beforeprint', function () {
+      opened = [];
+      document.querySelectorAll('#result details').forEach(function (d) { if (!d.open) { d.open = true; opened.push(d); } });
+    });
+    window.addEventListener('afterprint', function () { opened.forEach(function (d) { d.open = false; }); opened = []; });
+  }
+  $('btn-reset').addEventListener('click', function () {
+    ['hire', 'last', 'wk', 'daily', 'lowYear', 'lowMonths'].forEach(function (id) { $(id).value = ''; });
+    $('std').value = '40'; $('base').value = todayIso(); $('size-5').checked = true; $('type-full').checked = true; $('m-entry').checked = true;
+    $('fym').value = '1'; $('rnd').value = 'ceil2'; $('low-box').open = false; onChange();
+  });
+  $('btn-example').addEventListener('click', function () {
+    // 오늘로부터 2년 3개월 전 입사, 회계연도(1월) 기준 회사의 통상 근로자
+    var t = todayIso();
+    $('base').value = t; $('hire').value = C.addMonthsIso(t, -27); $('last').value = '';
+    $('size-5').checked = true; $('type-full').checked = true; $('m-fy').checked = true; $('fym').value = '1';
+    onChange();
+  });
+  onChange();
+})();
+</script>
+</body>
+</html>
